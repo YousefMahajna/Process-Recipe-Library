@@ -129,11 +129,11 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
 </div>
 
 <script src="hub-entry.js?v=recipes-entry-2"></script>
-<script src="library-core.js?v=08.12.26a"></script>
+<script src="library-core.js?v=08.12.26b"></script>
 <script src="adhesives.js?v=19.11.26a"></script>
 <script src="inventory.js?v=19.11.26a"></script>
 <script src="curing.js?v=19.11.26a"></script>
-<script src="process-flow.js?v=21.11.26a"></script>
+<script src="process-flow.js?v=08.12.26b"></script>
 <script src="parts-bom.js?v=19.11.26a"></script>
 <script>
 (function () {
@@ -141,7 +141,7 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
 
   // Application release only: increment the letter for each release on the same date.
   // This value stays fixed when recipes are saved. Format matches Lab Practical Engineer.
-  var APP_BUILD = { date: '2026-12-08', letter: 'a' };
+  var APP_BUILD = { date: '2026-12-08', letter: 'b' };
 
   // ===================== CONFIG (edit this one line) =====================
   // Paste your Firebase Realtime Database URL here (Firebase console → Build → Realtime Database).
@@ -812,6 +812,13 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
       rerender:function(){if(editing)rememberDraft();render();},changed:rememberDraft,
       edit:function(){begin(flow);},create:function(){begin({id:core.uid(),product:'',steps:[]});},
       selectProduct:function(id){flowProductId=id;flowState.selected=0;render();},
+      openLinkedRecipes:function(matches){
+        function open(r){sel={product:r.product,stage:r.stage,flavor:r.allFlavors?'All flavors':r.flavors[0],recipeId:r.id,chooseFlavor:false};query='';pageMode='recipes';navigatePage('recipes');render();window.scrollTo(0,0);}
+        if(!matches.length)return;if(matches.length===1){open(matches[0]);return;}
+        var dialog=el('dialog',{'aria-label':'Choose linked recipe',style:'max-width:720px;width:94%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px'},el('h2',{},'Choose linked recipe'),el('p',{class:'sub'},'Choose the recipe for your flavor.'));
+        matches.forEach(function(r){dialog.append(el('button',{class:'hit',onclick:function(){dialog.close();open(r);}},el('span',{},el('strong',{},r.name)),el('span',{class:'m'},r.stage+' · '+core.flavorLabel(r))));});
+        dialog.append(el('button',{onclick:function(){dialog.close();}},'Cancel'));dialog.addEventListener('close',function(){dialog.remove();});document.body.append(dialog);dialog.showModal();
+      },
       openStage:function(matches,preferredId){
         if(!matches.length)return;
         var r=matches.find(function(item){return item.id===preferredId;})||matches[0],flavors=uniq([].concat.apply([],matches.map(function(item){return item.allFlavors?['All flavors']:item.flavors;})));

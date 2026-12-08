@@ -99,7 +99,7 @@
   }
   function validateFlow(f) {
     if(!f || !key(f.id) || typeof f.product!=='string' || !f.product.trim() || !Array.isArray(f.steps))throw new Error('A product name and an ordered flow are required.');
-    var ids=new Set();f.steps.forEach(function(s,i){if(!s || !key(s.id) || ids.has(s.id) || typeof s.name!=='string' || !s.name.trim() || !['process','testing'].includes(s.type))throw new Error('Step '+(i+1)+': enter a unique ID, name, and Process or Testing type.');ids.add(s.id);if(s.recipeId && !key(s.recipeId))throw new Error('Invalid linked recipe.');if(s.comment!==undefined&&typeof s.comment!=='string')throw new Error('Step comments must be text.');});return f;
+    var ids=new Set();f.steps.forEach(function(s,i){if(!s || !key(s.id) || ids.has(s.id) || typeof s.name!=='string' || !s.name.trim() || !['process','testing'].includes(s.type))throw new Error('Step '+(i+1)+': enter a unique ID, name, and Process or Testing type.');ids.add(s.id);if(s.recipeId && !key(s.recipeId))throw new Error('Invalid linked recipe.');if(s.recipeIds!==undefined&&(!Array.isArray(s.recipeIds)||s.recipeIds.some(function(id){return !key(id);})||new Set(s.recipeIds).size!==s.recipeIds.length))throw new Error('Linked recipes must be a list of unique valid recipe IDs.');if(s.recipeLinksExplicit!==undefined&&typeof s.recipeLinksExplicit!=='boolean')throw new Error('Invalid linked recipe selection mode.');if(s.comment!==undefined&&typeof s.comment!=='string')throw new Error('Step comments must be text.');});return f;
   }
   function validateBom(b) {
     if(!b || !key(b.id) || typeof b.product!=='string' || !b.product.trim() || !Array.isArray(b.items) || !Array.isArray(b.flavors))throw new Error('BOM requires a product, flavor list, and item list.');

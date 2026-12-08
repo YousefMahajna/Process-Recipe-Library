@@ -29,3 +29,12 @@ Clicking a product-flow stage in view mode opens recipes from the same product a
 When the matching stage has multiple flavors, the Recipes page asks the user to choose a flavor before displaying its recipe; the pending selection survives a reload. Common All flavors recipes open directly when no flavor choice is needed. Existing matching-recipe tabs remain available. The global Search all recipes field is above the Product/Stage/Flavor selectors and continues to search the whole library.
 
 Validation: 17 Node tests including exact product/stage matching; mocked browser coverage of single-recipe navigation, multiple flavors, reload, missing recipes, global search position/scope and Viewer access. This release changes navigation only and does not create or modify recipes or stored flow links.
+
+
+## Multiple recipes per flow step — Rev 08.12.26b
+
+In Product flow, choose Edit flow, select a step, and use the Linked recipes checklist to select recipes for its different flavors. Search by stage, recipe name, or flavor. Save flow to store the selections. Clicking that step opens a chooser containing only the selected recipes; choose the recipe for your flavor. Existing single-link and automatic stage behavior remains supported until you change the checklist. Clearing every checkbox explicitly removes all links, including after reload. Missing selected recipes remain visible in the editor for removal.
+
+Recipe selections are retained in shared flow saves, flow history, and full backups. Concurrent edits to the same flow still stop with the working draft retained. No live recipe or flow data was changed as part of this release; changes take effect when an editor saves a flow.
+
+Validation: 30 repository tests passed, including seven new multi-recipe-link checks. The broader local suite passed 97 tests. A localhost Chrome check covered search, product filtering, saving and reloading two links, full backup equality, choosing the exact recipe, clearing links across Firebase empty-array removal, and narrow-screen layout. No production database writes were used in these checks.
