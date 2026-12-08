@@ -42,7 +42,8 @@
     ['tools', 'jigs'].forEach(function (k) {
       (r[k] || []).forEach(function (item) {
         if (item.images !== undefined && !Array.isArray(item.images)) throw new Error(k + ' pictures must be an array.');
-        if ((item.images || []).length > 3) throw new Error('Up to 3 pictures per individual tool or jig.');
+        var limit=k==='tools'?4:3;
+        if ((item.images || []).length > limit) throw new Error('Up to '+limit+' pictures per individual '+(k==='tools'?'tool':'jig')+'.');
         (item.images || []).forEach(function (im) { if (!im || !key(im.id)) throw new Error('Invalid tool or jig picture reference.'); });
       });
     });
@@ -80,6 +81,10 @@
     delete out._id; delete out._base;
     out.flavors = flavors(out); out.flavor = flavorLabel(out); out.allFlavors = out.allFlavors === true;
     return out;
+  }
+  function copyRecipe(recipe,newName){
+    if(typeof newName!=='string'||!newName.trim()||newName.trim()===String(recipe.name||'').trim())throw new Error('Enter a different name for the copied recipe.');
+    var out=copy(recipe);delete out._id;delete out._base;delete out.updatedAt;out.id=uid();out.name=newName.trim();out.status='Draft';return out;
   }
   function validateProduct(p) {
     if (!p || !key(p.id) || typeof p.product !== 'string' || !p.product.trim()) throw new Error('Product name and valid ID are required.');
@@ -272,6 +277,7 @@
     async function saveBom(bom,expected){var b=copy(bom);validateBom(b);return transact(function(data,op){data.partsBoms=data.partsBoms||{};if(token(data.partsBoms[b.id])!==expected)throw new Error('This optical/mechanical BOM changed after you opened it. Your draft is retained. Download it, then reopen the latest BOM to merge your edits.');Object.keys(data.partsBoms).forEach(function(id){if(id!==b.id&&data.partsBoms[id].product.trim().toLowerCase()===b.product.trim().toLowerCase())throw new Error('A BOM already exists for this product.');});if(data.partsBoms[b.id]){data.partsBomHistory=data.partsBomHistory||{};data.partsBomHistory[b.id]=data.partsBomHistory[b.id]||{};data.partsBomHistory[b.id][Date.now()+'-'+op]=copy(data.partsBoms[b.id]);}data.partsBoms[b.id]=b;});}
     return { read: read, save: save, remove: remove, merge: merge, restore: restore, saveProduct: saveProduct, saveFlow:saveFlow,saveBom:saveBom };
   }
-  return { token: token, uid: uid, key: key, flavors: flavors, applies: applies, flavorLabel: flavorLabel, validate: validate, clean: clean, validateProduct: validateProduct, validateFlow:validateFlow,validateBom:validateBom, createStore: createStore };
+  return { token: token, uid: uid, key: key, flavors: flavors, applies: applies, flavorLabel: flavorLabel, validate: validate, clean: clean, copyRecipe:copyRecipe, validateProduct: validateProduct, validateFlow:validateFlow,validateBom:validateBom, createStore: createStore };
 });
+
 

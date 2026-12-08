@@ -129,7 +129,7 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
 </div>
 
 <script src="hub-entry.js?v=recipes-entry-2"></script>
-<script src="library-core.js?v=20.11.26b"></script>
+<script src="library-core.js?v=08.12.26a"></script>
 <script src="adhesives.js?v=19.11.26a"></script>
 <script src="inventory.js?v=19.11.26a"></script>
 <script src="curing.js?v=19.11.26a"></script>
@@ -141,7 +141,7 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
 
   // Application release only: increment the letter for each release on the same date.
   // This value stays fixed when recipes are saved. Format matches Lab Practical Engineer.
-  var APP_BUILD = { date: '2026-11-21', letter: 'a' };
+  var APP_BUILD = { date: '2026-12-08', letter: 'a' };
 
   // ===================== CONFIG (edit this one line) =====================
   // Paste your Firebase Realtime Database URL here (Firebase console → Build → Realtime Database).
@@ -160,7 +160,7 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
   var adhesiveProducts = {}, adhesiveProductId = 'splinter';
   var processFlows = {}, flowProductId = 'splinter', flowState = { selected: 0 };
   var partsBoms = {}, bomProductId = 'splinter', bomState = { flavor: '__all', query: '', itemId: '', optionId: '' };
-  var MAX_PHOTOS = 12;
+  var MAX_PHOTOS = 4;
   var core = RecipeLibrary, store = core.createStore(BASE, function (url, options) {
     if (hubMode && !hubReady) return Promise.reject(new Error('Process Lab access has not been confirmed.'));
     if (options && options.method && options.method !== 'GET' && !canEdit()) return Promise.reject(new Error('Viewer access is read-only. No changes were sent.'));
@@ -483,39 +483,41 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
     if (inline) { g.classList.add('equipment-gallery'); return g; }
     return section("Photos", g);
   }
-  function photoEditor(draft, rerender, options) {
-    options=options||{};var limit=options.limit||MAX_PHOTOS;
-    draft.images=toArr(draft.images);
-    var box = el("div", { class: "card", 'data-picture-owner':options.owner||'recipe' }, el("h2", {}, options.title||"Photos"));
-    var status = el("div", { class: "sub", role: "status" });
-    var grid = el("div", { class: "photo-edit" });
-    function move(i, d) { var t = draft.images[i]; draft.images[i] = draft.images[i + d]; draft.images[i + d] = t; rerender(); }
-    draft.images.forEach(function (im, i) {
-      var pic = im._data ? el("img", { src: im._data, alt: im.caption || "New photo" }) : imgEl(im.id, im.caption || "Photo");
-      grid.append(el("div", { class: "pe" }, pic,
-        textField("Caption", im, "caption", { ph: "e.g. Dispense pattern" }),
-        el("div", { class: "actions" },
-          el("button", { class: "small", "aria-label": "Move earlier", disabled: i === 0, onclick: function () { move(i, -1); } }, "◀"),
-          el("button", { class: "small", "aria-label": "Move later", disabled: i === draft.images.length - 1, onclick: function () { move(i, 1); } }, "▶"),
-          el("button", { class: "small danger", onclick: function () { draft.images.splice(i, 1); rerender(); } }, "Remove"))));
+  function photoEditor(holder, rerender, options) {
+    options=options||{};var limit=options.limit||MAX_PHOTOS;holder.images=toArr(holder.images);
+    var scope=options.scope||'recipe',label=options.label||'recipe',box=el('div',{class:'card','data-photo-scope':scope,'data-picture-owner':options.owner||'recipe'},el('h2',{},options.title||'Recipe pictures · up to 4'));
+    var status=el('div',{class:'sub',role:'status'}),grid=el('div',{class:'photo-edit'}),file;
+    function process(files,replaceAt){
+      if(writing||!files.length)return;
+      if(replaceAt===undefined&&holder.images.length+files.length>limit){status.textContent='Up to '+limit+' pictures for '+label+'. Existing pictures were kept.';return;}
+      status.textContent='Processing '+files.length+' picture(s)…';writing=true;lockEditor(true);renderTop();
+      var processed=[],chain=Promise.resolve();
+      files.forEach(function(f){chain=chain.then(function(){return resizeImage(f).then(function(data){processed.push({id:'',caption:replaceAt===undefined?'':holder.images[replaceAt].caption||'',_data:data});});});});
+      chain.then(function(){if(replaceAt===undefined)holder.images.push.apply(holder.images,processed);else holder.images[replaceAt]=processed[0];writing=false;renderTop();rememberDraft();rerender();}).catch(function(e){writing=false;toast='Pictures were not added: '+e.message;rememberDraft();render();});
+    }
+    file=el('input',{type:'file',accept:'image/*',multiple:true,'aria-label':'Upload pictures for '+label,style:'display:none',onchange:function(e){var files=Array.from(e.target.files);e.target.value='';process(files);}});
+    holder.images.forEach(function(im,i){
+      var replacement=el('input',{type:'file',accept:'image/*','aria-label':'Replace picture '+(i+1)+' for '+label,style:'display:none',onchange:function(e){var files=Array.from(e.target.files);e.target.value='';process(files,i);}});
+      var pic=im._data?el('img',{src:im._data,alt:im.caption||'New picture'}):imgEl(im.id,im.caption||'Picture');
+      grid.append(el('div',{class:'pe','data-photo-index':i},el('div',{class:'sub'},'Picture '+(i+1)),pic,textField('Caption',im,'caption'),replacement,
+        el('div',{class:'actions'},el('button',{class:'small',disabled:i===0,'aria-label':'Move picture earlier',onclick:function(){var t=holder.images[i-1];holder.images[i-1]=im;holder.images[i]=t;rerender();}},'◀'),
+          el('button',{class:'small',disabled:i===holder.images.length-1,'aria-label':'Move picture later',onclick:function(){var t=holder.images[i+1];holder.images[i+1]=im;holder.images[i]=t;rerender();}},'▶'),
+          el('button',{class:'small',onclick:function(){replacement.click();}},'Replace picture'),el('button',{class:'small danger',onclick:function(){holder.images.splice(i,1);rerender();}},'Remove picture'))));
     });
-    if(options.limit){for(var slot=draft.images.length;slot<limit;slot++)grid.append(el('div',{class:'picture-space'},'Picture '+(slot+1)));}
-    if (draft.images.length||options.limit) box.append(grid);
-    var file = el("input", { type: "file", accept: "image/*", multiple: true, style: "display:none", onchange: function (e) {
-      var files = Array.prototype.slice.call(e.target.files); e.target.value = "";
-      if (!files.length) return;
-      if (draft.images.length + files.length > limit) { status.textContent = "Up to " + limit + (options.limit ? ' pictures per individual tool or jig.' : ' photos per recipe.'); return; }
-      status.textContent = 'Processing ' + files.length + ' photo(s)…';
-      writing = true; lockEditor(true); renderTop();
-      var chain = Promise.resolve();
-      files.forEach(function (f) {
-        chain = chain.then(function () { return resizeImage(f).then(function (d) { draft.images.push({ id: "", caption: "", _data: d }); }); });
-      });
-      chain.then(function () { writing = false; renderTop(); rememberDraft(); rerender(); }).catch(function (err) { writing = false; toast = 'Could not process picture: ' + err.message; rememberDraft(); render(); });
-    } });
-    box.append(file, el("div", { class: "actions" }, el("button", { disabled:draft.images.length>=limit, 'aria-label':options.owner?'Add pictures for '+options.owner:'Add recipe photos', onclick: function () { file.click(); } }, options.limit?'+ Add pictures ('+draft.images.length+'/'+limit+')':"+ Add photos"), status),
-      el("div", { class: "sub", style: "margin-top:8px" }, "Photos are resized and uploaded when you click Save. Removing a photo only unlinks it from the recipe."));
+    for(var i=holder.images.length;i<limit;i++)grid.append(el('button',{class:'pe',style:'min-height:110px;justify-content:center',onclick:function(){file.click();}},'Picture '+(i+1)+' · Upload'));
+    box.append(el('div',{class:'sub',style:'margin-bottom:10px'},holder.images.length+' picture(s)'+(holder.images.length>limit?' · Legacy pictures retained; remove pictures to make room for new uploads.':' / '+limit)),grid,file,
+      el('div',{class:'actions',style:'margin-top:10px'},el('button',{disabled:holder.images.length>=limit,onclick:function(){file.click();}},'+ Add pictures'),status),
+      el('div',{class:'sub',style:'margin-top:8px'},'Pictures are resized and uploaded when you save the recipe. Removing a picture unlinks it; history and other recipe copies keep their pictures.'));
     return box;
+  }
+  function copyRecipeDialog(recipe){
+    if(!canEdit()||editing||writing||busy)return;
+    var error=el('div',{class:'err',role:'alert'}),input=el('input',{id:'copy-recipe-name',value:recipe.name+' (copy)',required:true});
+    var dialog=el('dialog',{'aria-label':'Copy recipe',style:'max-width:560px;width:90%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:20px'});
+    var form=el('form',{onsubmit:function(e){e.preventDefault();if(!canEdit())return;try{var draft=core.copyRecipe(recipe,input.value);editing={draft:draft,oldId:null,base:''};rememberDraft();dialog.close();dialog.remove();render();window.scrollTo(0,0);}catch(err){error.textContent=err.message;}}},
+      el('h2',{},'Copy recipe'),el('div',{class:'field'},el('label',{for:'copy-recipe-name'},'New recipe name'),input),el('p',{class:'sub'},'Copies settings, tools, materials, and pictures into a new Draft. Save the new recipe when ready.'),error,
+      el('div',{class:'actions'},el('button',{type:'submit',class:'primary'},'Create copy'),el('button',{type:'button',onclick:function(){dialog.close();dialog.remove();}},'Cancel')));
+    dialog.append(form);dialog.addEventListener('close',function(){dialog.remove();});document.body.append(dialog);dialog.showModal();input.focus();input.select();
   }
 
   // ---------- backup / import ----------
@@ -982,6 +984,7 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
             el("span", { class: "sub" }, "Rev " + (r.rev || "—") + " · revised " + fmtDT(r.updatedAt)))),
         el("div", { class: "actions noprint" },
           el("button", { onclick: function () { window.print(); } }, "Print"),
+          canEdit() && !editing ? el("button", { onclick:function(){copyRecipeDialog(r);} }, "Copy recipe") : null,
           canEdit() && !(editing && editing.cureOnly) ? el("button", { onclick: function () { editing = { draft: clone(r), oldId: r._id, base: r._base }; confirmDelete = false; render(); window.scrollTo(0, 0); } }, "Edit") : null)));
     var w = el("div", {}, head);
     if (r.status === "Obsolete") w.append(el("div", { class: "note bad" }, "This recipe is obsolete. Check with process engineering before running it."));
@@ -1039,7 +1042,7 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
       var row=el("div", { class: "edit-row" },
         fields.map(function (f) { return textField(f.label, item, f.k, { number: f.number }); }),
         el("button", { class: "small danger", "aria-label": "Remove row", onclick: function () { arr.splice(i, 1); rerender(); } }, "Remove"));
-      box.append(pictures?el('div',{class:'equipment-item'},row,photoEditor(item,rerender,{limit:3,title:'Pictures · '+(item.name||'Item '+(i+1)),owner:title+' · '+(i+1)})):row);
+      box.append(pictures?el('div',{class:'equipment-item'},row,photoEditor(item,rerender,{limit:title==='Tools & equipment'?4:3,title:'Pictures · '+(item.name||'Item '+(i+1)),owner:title+' · '+(i+1),scope:(title==='Tools & equipment'?'tool-':'jig-')+i,label:(title==='Tools & equipment'?'tool ':'jig ')+(i+1)})):row);
     });
     box.append(el("button", { class: "small", onclick: function () { var o = {}; fields.forEach(function (f) { o[f.k] = ""; }); arr.push(o); rerender(); } }, "+ Add row"));
     return box;
@@ -1201,5 +1204,6 @@ img.broken { background: var(--surface2); min-height: 120px; color: var(--muted)
 </script>
 </body>
 </html>
+
 
 
